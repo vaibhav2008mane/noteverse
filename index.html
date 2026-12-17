@@ -184,8 +184,7 @@
 
                 <div class="flex flex-wrap items-center gap-1.5">
                     <div class="hidden sm:flex items-center p-0.5 rounded-lg bg-slate-950 border border-slate-800 mr-1">
-                        <button id="modeDeviceBtn" onclick="setOpenMode('device')" class="py-1 px-2 rounded-md text-[11px] font-medium bg-blue-600 text-white transition-all" title="Open with Google Docs / external editor">
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                      <button id="modeDeviceBtn" onclick="setOpenMode('device')" class="py-1 px-2 rounded-md text-[11px] font-medium bg-blue-600 text-white transition-all" title="Open with default file handler">
                         </button>
                         <button id="modeInAppBtn" onclick="setOpenMode('inapp')" class="py-1 px-2 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all" title="Open with built-in viewer">
                             <i class="fa-solid fa-eye"></i>
@@ -313,10 +312,6 @@
                     <h3 id="viewerFileName" class="text-sm font-semibold text-white truncate"></h3>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <button id="btnViewerOpenDevice" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 flex items-center gap-1.5">
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                        <span class="hidden sm:inline">Open in Google Docs</span>
-                    </button>
                     <button id="btnViewerDownload" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs text-white flex items-center gap-1.5">
                         <i class="fa-solid fa-download"></i>
                         <span class="hidden sm:inline">Download</span>
@@ -1057,20 +1052,19 @@
             }).join('');
         }
 
-        function openRowMenu(event, id) {
+   function openRowMenu(event, id) {
             event.stopPropagation();
             const item = state.items.find(x => x.id === id);
             const menu = document.getElementById('rowActionMenu');
             if (!item || !menu) return;
-
             const editable = canEditOrDelete(item);
             menu.innerHTML = `
                 <button onclick="menuAction('open','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
                     <i class="fa-solid fa-folder-open text-blue-400 w-4"></i> Open
                 </button>
                 ${!item.isFolder ? `
-                <button onclick="menuAction('gdocs','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
-                    <i class="fa-solid fa-arrow-up-right-from-square text-sky-400 w-4"></i> Edit in Google Docs
+                <button onclick="menuAction('open_default','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-sky-400 w-4"></i> Open in Default App
                 </button>
                 <button onclick="menuAction('download','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
                     <i class="fa-solid fa-download text-emerald-400 w-4"></i> Download
@@ -1093,26 +1087,23 @@
                 <div class="my-1 border-t border-slate-800"></div>
                 <div class="px-3 py-1.5 text-[10px] text-slate-500">Only uploader or Host can edit/delete</div>`}
             `;
-
             const rect = event.currentTarget.getBoundingClientRect();
             menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - 250)}px`;
             menu.style.left = `${Math.max(10, Math.min(rect.right - 208, window.innerWidth - 218))}px`;
             menu.classList.remove('hidden');
         }
-
         function menuAction(action, id) {
             document.getElementById('rowActionMenu')?.classList.add('hidden');
             const item = state.items.find(x => x.id === id);
             if (!item) return;
             if (action === 'open') handleRowClick(id);
-            else if (action === 'gdocs') openInGoogleDocs(item);
+            else if (action === 'open_default') openDefaultFileOpener(item);
             else if (action === 'edit') openInAppViewer(item, true);
             else if (action === 'download') downloadItem(item);
             else if (action === 'share') shareItem(item);
             else if (action === 'rename') promptRenameById(id);
             else if (action === 'delete') promptDeleteById(id);
         }
-
         async function handleRowClick(id) {
             const item = state.items.find(x => x.id === id);
             if (!item) return;
@@ -1169,15 +1160,26 @@
             await loadCurrentFolder();
         }
 
-        function openInGoogleDocs(item) {
+function openDefaultFileOpener(item) {
+            if (!item || item.isFolder) return;
             if (item.webViewLink) {
-                window.open(item.webViewLink, '_blank');
-                showToast('Opened in Google Docs. Edits auto-save in place.', 'info');
+                window.open(item.webViewLink, '_blank', 'noopener,noreferrer');
+            } else if (item.webContentLink) {
+                window.open(item.webContentLink, '_blank', 'noopener,noreferrer');
+            } else if (item.blob) {
+                const url = URL.createObjectURL(item.blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = item.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
             } else {
-                window.open('https://docs.google.com/document/u/0/create', '_blank');
-                showToast('Opened Google Docs. Download & use "Replace / Sync" to update this file on the website.', 'info');
+                openInAppViewer(item, false);
+                return;
             }
-            logActivity('Opened in Google Docs', item.name);
+            logActivity('Opened File', item.name);
         }
 
         function closeInAppViewer() {
@@ -1234,7 +1236,7 @@
             } else if (item.webViewLink) {
                 body.innerHTML = `<iframe src="${item.webViewLink.replace('/view', '/preview')}" class="w-full h-[65vh] rounded-xl border border-slate-800 bg-white"></iframe>`;
             } else {
-                body.innerHTML = `<div class="text-center text-slate-400 text-xs py-10">Preview not available for this file type. Use <b>Open in Google Docs</b> or <b>Download</b>.</div>`;
+               body.innerHTML = `<div class="text-center text-slate-400 text-xs py-10">Preview not available for this file type. Use <b>Download</b>.</div>`;
             }
             modal.classList.remove('hidden');
             logActivity(forceEdit ? 'Editing File' : 'Viewed File', item.name);
@@ -1592,8 +1594,8 @@
             }
 
             // Viewer Controls
-            on('btnViewerOpenDevice', 'click', () => {
-                if (state.activeViewerItem) openInGoogleDocs(state.activeViewerItem);
+        on('btnViewerOpenDevice', 'click', () => {
+                if (state.activeViewerItem) openDefaultFileOpener(state.activeViewerItem);
             });
             on('btnViewerDownload', 'click', () => {
                 if (state.activeViewerItem) downloadItem(state.activeViewerItem);
