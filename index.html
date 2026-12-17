@@ -464,15 +464,15 @@
         // =========================================================
         // HOST & DEFAULT GOOGLE DRIVE CONFIGURATION
         // =========================================================
-        const HOST_ADMIN_PIN = 'StrongPassword';
-        const DEFAULT_GDRIVE_CLIENT_ID = '807044397809-tnsjtnme60jeqhjnrotub12r3o0hq2hq.apps.googleusercontent.com';
-        const DEFAULT_GDRIVE_API_KEY = 'AIzaSyAnB2P6Xq4ynQMBwSdnrX94agsBnuSDzp8';
-        const DEFAULT_GDRIVE_FOLDER_ID = '1QqyZKwU0juVHVu1c1pc0CPZrxigcw8kI';
+        const HOST_ADMIN_PIN = '';
+        const DEFAULT_GDRIVE_CLIENT_ID = '';
+        const DEFAULT_GDRIVE_API_KEY = '';
+        const DEFAULT_GDRIVE_FOLDER_ID = '';
 
         // EmailJS Configuration (paste your keys from emailjs.com)
-        const EMAILJS_PUBLIC_KEY = 'CN3VzzRomHXQYBiF6';
-        const EMAILJS_SERVICE_ID = 'service_onluho9';
-        const EMAILJS_TEMPLATE_ID = 'template_u9suast';
+        const EMAILJS_PUBLIC_KEY = '';
+        const EMAILJS_SERVICE_ID = '';
+        const EMAILJS_TEMPLATE_ID = '';
 
         if (EMAILJS_PUBLIC_KEY && window.emailjs) {
             try { emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY }); } catch (_) {}
@@ -986,13 +986,15 @@
         // =========================================================
         // LOAD, RENDER & 3-DOT CONTEXT MENU
         // =========================================================
-        async function loadCurrentFolder() {
+  async function loadCurrentFolder() {
             renderBreadcrumbs();
             try {
+                const localItems = await idbGetByParent(state.currentFolderId);
                 if (state.mode === 'gdrive') {
-                    state.items = await gdriveListFolder(state.currentFolderId);
+                    const driveItems = await gdriveListFolder(state.currentFolderId);
+                    state.items = [...driveItems, ...localItems];
                 } else {
-                    state.items = await idbGetByParent(state.currentFolderId);
+                    state.items = localItems;
                 }
             } catch (err) {
                 showToast(err.message || 'Could not load folder.', 'error');
@@ -1238,28 +1240,35 @@
             logActivity(forceEdit ? 'Editing File' : 'Viewed File', item.name);
         }
 
-        async function handleUploadFiles(fileList) {
-            if (!fileList || !fileList.length) return;
-            for (const file of Array.from(fileList)) {
-                const mime = resolveMimeType(file.name, file.type);
-                const item = {
-                    id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                    name: file.name,
-                    parentId: state.currentFolderId,
-                    isFolder: false,
-                    mimeType: mime,
-                    size: file.size || 0,
-                    blob: file,
-                    updatedAt: Date.now(),
-                    uploadedByEmail: state.currentUser?.email || 'Host'
-                };
-                await idbPut(item);
-                logActivity('Uploaded File', file.name);
+      async function handleUploadFiles(fileList) {
+            const files = Array.from(fileList || []);
+            if (!files.length) return;
+            let uploadedCount = 0;
+            for (const file of files) {
+                try {
+                    const mime = resolveMimeType(file.name, file.type);
+                    const item = {
+                        id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        name: file.name,
+                        parentId: state.currentFolderId,
+                        isFolder: false,
+                        mimeType: mime,
+                        size: file.size || 0,
+                        blob: file,
+                        updatedAt: Date.now(),
+                        uploadedByEmail: state.currentUser?.email || 'Host'
+                    };
+                    await idbPut(item);
+                    logActivity('Uploaded File', file.name);
+                    uploadedCount++;
+                } catch (err) {
+                    console.error('Upload error:', err);
+                    showToast(`Failed to upload "${file.name}".`, 'error');
+                }
             }
-            showToast(`Uploaded ${fileList.length} file(s).`, 'success');
+            showToast(`Uploaded ${uploadedCount} file(s).`, uploadedCount > 0 ? 'success' : 'error');
             await loadCurrentFolder();
         }
-
         async function handleRenameItem(item, newName) {
             if (!canEditOrDelete(item)) return showToast('Only the uploader or Host can rename this item.', 'error');
             item.name = newName;
@@ -1553,9 +1562,10 @@
             on('newFileNameInput', 'keydown', (e) => {
                 if (e.key === 'Enter') document.getElementById('btnConfirmNewFile')?.click();
             });
-            on('hiddenFileInput', 'change', (e) => {
-                handleUploadFiles(e.target.files);
+           on('hiddenFileInput', 'change', (e) => {
+                const files = Array.from(e.target.files || []);
                 e.target.value = '';
+                handleUploadFiles(files);
             });
 
             // Drag & Drop Upload
