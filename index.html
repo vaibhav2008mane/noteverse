@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>notesphere — Shared Cloud Drive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- =========================================================
+         ZONE 1: TOP NAVIGATION HEADER
+         ========================================================= -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Brand -->
+            <div class="order-1 flex items-center gap-2.5 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+                    <i class="fa-solid fa-cloud text-white text-base"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold text-white leading-tight">notesphere</h1>
+                    <p class="text-[10px] text-slate-400 leading-tight">Shared Cloud Drive</p>
+                </div>
+            </div>
+
+            <!-- Global Search Bar -->
+            <div class="order-3 md:order-2 w-full md:flex-1 md:max-w-lg relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input id="globalSearchInput" type="text" placeholder="Search files and folders..."
+                    class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-9 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors" />
+                <button id="btnClearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs p-1" aria-label="Clear search">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Right Status & Role Controls -->
+            <div class="order-2 md:order-3 flex items-center gap-2 shrink-0">
+                <div id="storageStatusBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-xs text-slate-300">
+                    <span id="storageStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="storageStatusText">Local Storage</span>
+                </div>
+
+                <div id="userProfilePill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-xs text-slate-200 max-w-[160px]" title="Verified User">
+                    <i class="fa-solid fa-circle-user text-blue-400"></i>
+                    <span id="userProfileEmail" class="truncate"></span>
+                </div>
+
+                <button id="btnActivityLog" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 text-xs font-medium transition-all" title="View Activity Logs (Host Only)">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span class="hidden sm:inline">Activity Log</span>
+                </button>
+
+                <!-- Admin Gear Icon -->
+                <div class="relative">
+                    <button id="btnAdminGear" class="flex items-center justify-center w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-all" title="Host Admin Access">
+                        <i id="adminGearIcon" class="fa-solid fa-gear text-sm"></i>
+                    </button>
+                    <div id="adminGearPopover" class="hidden absolute right-0 mt-2 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-3 z-50 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-shield-halved text-amber-400"></i>
+                                <span id="adminPopoverTitle">Host Admin Code</span>
+                            </span>
+                            <button onclick="document.getElementById('adminGearPopover').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div id="adminPopoverForm" class="space-y-2">
+                            <input type="password" id="adminCodeInput" placeholder="Enter admin code (admin123)..."
+                                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
+                            <button id="btnSubmitAdminCode" class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-unlock"></i> Unlock Temporary Host
+                            </button>
+                        </div>
+                        <div id="adminPopoverUnlocked" class="hidden space-y-2">
+                            <p class="text-[11px] text-emerald-400 leading-relaxed">
+                                <i class="fa-solid fa-circle-check mr-1"></i>Temporary Host rights active. Rights reset automatically when you close this tab.
+                            </p>
+                            <button id="btnLockHostRights" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium">
+                                Reset to Normal User
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- FIRST-TIME REGISTRATION (EMAIL OTP + MOBILE + 12-DIGIT ID) WITH AUTO-LOGIN -->
+    <div id="otpGateModal" class="hidden fixed inset-0 z-[60] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-cloud text-white"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-bold text-white">Welcome to notesphere</h2>
+                    <p class="text-[11px] text-slate-400">One-time Browser Account Setup (Auto-Login enabled)</p>
+                </div>
+            </div>
+            <div class="p-5 space-y-3.5 text-xs">
+                <p class="text-slate-300 leading-relaxed">
+                    Your browser account will be saved automatically for future visits. On your first visit, please verify your email and enter your Mobile Number and 12-digit ID Number to continue.
+                </p>
+                <div>
+                    <label class="block text-slate-300 mb-1">Full Name <span class="text-red-400">*</span></label>
+                    <input type="text" id="otpNameInput" placeholder="e.g., Rahul Sharma"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">Browser / Email Account <span class="text-red-400">*</span></label>
+                    <div class="flex gap-2">
+                        <input type="email" id="otpEmailInput" placeholder="you@gmail.com"
+                            class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+                        <button type="button" id="btnSendEmailOtp" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium whitespace-nowrap transition-colors">
+                            Send Code
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-500 mt-1">Used to verify your inbox, identify your files &amp; auto-login next time.</p>
+                </div>
+                <div id="emailOtpRow" class="hidden">
+                    <label class="block text-slate-400 mb-1">Email Verification Code <span class="text-red-400">*</span> <span id="emailOtpHint" class="text-amber-400 font-mono"></span></label>
+                    <input type="text" id="otpEmailCodeInput" maxlength="6" placeholder="Enter 6-digit email code"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono tracking-widest focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">Mobile Number <span class="text-red-400">*</span></label>
+                    <input type="tel" id="otpPhoneInput" placeholder="+91 9876543210" required
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">ID Number (12 digits) <span class="text-red-400">*</span></label>
+                    <input type="text" id="otpIdInput" maxlength="14" placeholder="XXXX XXXX XXXX" required
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono tracking-wider focus:outline-none focus:border-blue-500" />
+                </div>
+                <button id="btnVerifyAndEnter" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-2 transition-colors">
+                    <i class="fa-solid fa-shield-check"></i> Save &amp; Auto-Login
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GUEST / UNKNOWN BROWSER BLOCK SCREEN -->
+    <div id="guestBlockModal" class="hidden fixed inset-0 z-[70] bg-slate-950 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-red-500/40 rounded-2xl shadow-2xl p-6 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-red-500/15 border border-red-500/40 flex items-center justify-center">
+                <i class="fa-solid fa-user-slash text-2xl text-red-400"></i>
+            </div>
+            <div>
+                <h2 class="text-base font-bold text-white">Guest / Unknown User Detected</h2>
+                <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                    You are opening this website in a <strong class="text-red-300">Guest</strong> or <strong class="text-red-300">Unknown / Incognito</strong> browser profile. This website is not available in Guest mode.
+                </p>
+                <p class="text-[11px] text-slate-500 mt-2">
+                    Please open this link in your regular signed-in browser profile to access notesphere.
+                </p>
+            </div>
+            <button onclick="window.location.reload()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+                <i class="fa-solid fa-rotate-right mr-1.5"></i> Retry
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         ZONE 2: MAIN 2-COLUMN WORKSPACE
+         ========================================================= -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-3 sm:p-4 gap-3 sm:gap-4">
+        <!-- LEFT / MAIN ZONE: File Path & File Table -->
+        <section class="flex-1 min-w-0 flex flex-col bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-lg min-h-[420px]">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900 border-b border-slate-800">
+                <div id="breadcrumbBar" class="flex items-center flex-wrap gap-1 text-xs sm:text-sm text-slate-300 overflow-x-auto"></div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="hidden sm:flex items-center p-0.5 rounded-lg bg-slate-950 border border-slate-800 mr-1">
+                        <button id="modeDeviceBtn" onclick="setOpenMode('device')" class="py-1 px-2 rounded-md text-[11px] font-medium bg-blue-600 text-white transition-all" title="Open with Google Docs / external editor">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </button>
+                        <button id="modeInAppBtn" onclick="setOpenMode('inapp')" class="py-1 px-2 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all" title="Open with built-in viewer">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <button id="btnQuickNewText" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-file-pen"></i>
+                        <span class="hidden sm:inline">New File</span>
+                    </button>
+                    <button id="btnQuickNewFolder" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-folder-plus text-amber-400"></i>
+                        <span class="hidden sm:inline">Folder</span>
+                    </button>
+                    <button id="btnQuickUpload" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Upload</span>
+                    </button>
+                    <input type="file" id="hiddenFileInput" multiple class="hidden" />
+                </div>
+            </div>
+
+            <!-- File Table Container -->
+            <div id="fileTableContainer" class="relative flex-1 overflow-auto">
+                <div id="dropZoneOverlay" class="hidden absolute inset-2 z-20 rounded-xl border-2 border-dashed border-blue-400 bg-blue-950/85 backdrop-blur-sm flex-col items-center justify-center text-center p-6 pointer-events-none">
+                    <i class="fa-solid fa-cloud-arrow-up text-4xl text-blue-400 mb-2 animate-bounce"></i>
+                    <p class="text-sm font-semibold text-white">Drop files here to upload</p>
+                    <p class="text-xs text-blue-300 mt-1">All file types supported</p>
+                </div>
+
+                <table class="w-full text-left border-collapse">
+                    <thead class="sticky top-0 z-10 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400 select-none">
+                        <tr>
+                            <th class="py-2.5 pl-4 pr-2 w-14">Type</th>
+                            <th data-sort="name" class="py-2.5 px-2 cursor-pointer hover:text-white transition-colors">
+                                <div class="flex items-center gap-1">
+                                    <span>File</span>
+                                    <i id="sortIcon_name" class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                                </div>
+                            </th>
+                            <th data-sort="size" class="py-2.5 px-2 w-24 sm:w-28 cursor-pointer hover:text-white transition-colors">
+                                <div class="flex items-center gap-1">
+                                    <span>Size</span>
+                                    <i id="sortIcon_size" class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                                </div>
+                            </th>
+                            <th data-sort="date" class="py-2.5 px-2 w-28 sm:w-36 cursor-pointer hover:text-white transition-colors">
+                                <div class="flex items-center gap-1">
+                                    <span>Date</span>
+                                    <i id="sortIcon_date" class="fa-solid fa-sort text-[10px] opacity-60"></i>
+                                </div>
+                            </th>
+                            <th class="py-2.5 pl-2 pr-4 w-12 text-right"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="fileTableBody" class="divide-y divide-slate-800/60 text-xs sm:text-sm"></tbody>
+                </table>
+
+                <div id="emptyState" class="hidden flex-col items-center justify-center text-center py-14 px-4">
+                    <div class="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center mb-3">
+                        <i class="fa-solid fa-folder-open text-2xl text-slate-400"></i>
+                    </div>
+                    <h3 class="text-sm sm:text-base font-semibold text-slate-200">This folder is empty</h3>
+                    <p class="text-xs text-slate-400 max-w-xs mt-1 mb-4">
+                        Use the buttons below or drag &amp; drop files anywhere to start organizing your drive.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <button onclick="openNewFolderModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-folder-plus text-amber-400"></i> New Folder
+                        </button>
+                        <button onclick="document.getElementById('hiddenFileInput').click()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-medium text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-upload"></i> Upload Files
+                        </button>
+                        <button onclick="openNewTextModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-medium text-emerald-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-code"></i> New Text / Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 py-2 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                <span id="folderSummaryText">0 items</span>
+                <span id="storageTextFooter" class="text-slate-300">Storage: 0 B</span>
+            </div>
+        </section>
+
+        <!-- RIGHT ZONE: MOTIVATION PANEL -->
+        <aside class="w-full lg:w-80 shrink-0 flex flex-col gap-3">
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 shadow-lg flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
+                        <i class="fa-solid fa-sparkles"></i> Daily Focus
+                    </span>
+                    <span id="quoteTimerText" class="text-[11px] font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded-md border border-slate-800">10s</span>
+                </div>
+                <div class="min-h-[110px] flex flex-col justify-center">
+                    <p id="quoteText" class="text-sm text-slate-200 italic leading-relaxed"></p>
+                    <p id="quoteAuthor" class="text-xs text-slate-400 mt-2 text-right font-medium"></p>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                    <div class="flex items-center gap-1">
+                        <button id="btnPrevQuote" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Previous">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <button id="btnToggleQuoteTimer" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Pause / Resume">
+                            <i id="quoteTimerIcon" class="fa-solid fa-pause"></i>
+                        </button>
+                        <button id="btnNextQuote" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Next">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <button id="btnAddQuote" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] border border-slate-700 flex items-center gap-1">
+                        <i class="fa-solid fa-plus"></i> Add
+                    </button>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- IN-APP FILE VIEWER MODAL -->
+    <div id="inAppViewerModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="w-full max-w-4xl max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b border-slate-800">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i id="viewerFileIcon" class="fa-solid fa-file text-blue-400"></i>
+                    <h3 id="viewerFileName" class="text-sm font-semibold text-white truncate"></h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btnViewerOpenDevice" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <span class="hidden sm:inline">Open in Google Docs</span>
+                    </button>
+                    <button id="btnViewerDownload" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs text-white flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden sm:inline">Download</span>
+                    </button>
+                    <button id="btnViewerReplace" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-medium text-amber-300 items-center gap-1.5" title="Upload an edited version from your device">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span class="hidden sm:inline">Replace / Sync</span>
+                    </button>
+                    <button id="btnViewerSaveText" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> Save
+                    </button>
+                    <button onclick="closeInAppViewer()" class="p-1.5 rounded-lg text-slate-400 hover:text-white ml-1">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="inAppViewerBody" class="flex-1 overflow-auto p-4 bg-slate-950/60 flex items-center justify-center min-h-[300px]"></div>
+        </div>
+    </div>
+    <input type="file" id="replaceFileInput" class="hidden" />
+
+    <!-- ACTIVITY LOG MODAL (HOST ONLY) -->
+    <div id="activityLogModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-3xl max-h-[85vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-3.5 bg-slate-950 border-b border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-400"></i>
+                    <h3 class="text-sm font-semibold text-white">Drive Activity Log (Host Only)</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnClearLogs" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-300 hover:text-red-300 text-[11px] border border-slate-700">
+                        Clear Logs
+                    </button>
+                    <button onclick="document.getElementById('activityLogModal').classList.add('hidden')" class="p-1 rounded-lg text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="activityLogBody" class="flex-1 overflow-auto p-4"></div>
+        </div>
+    </div>
+
+    <!-- Floating 3-Dots Context Menu -->
+    <div id="rowActionMenu" class="hidden fixed z-50 w-52 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1.5 text-xs text-slate-200"></div>
+
+    <!-- NEW FOLDER MODAL -->
+    <div id="newFolderModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
+                <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-folder-plus text-amber-400"></i> Create New Folder
+                </h3>
+                <button onclick="document.getElementById('newFolderModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">Folder Name</label>
+                    <input type="text" id="newFolderNameInput" placeholder="e.g., Semester Notes"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button onclick="document.getElementById('newFolderModal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Cancel</button>
+                    <button id="btnConfirmNewFolder" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold">Create Folder</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CREATE ANY FILE MODAL -->
+    <div id="newFileModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
+                <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-file-circle-plus text-emerald-400"></i> Create New File
+                </h3>
+                <button onclick="document.getElementById('newFileModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 text-xs">
+                <div>
+                    <label class="block text-slate-300 mb-1">File Type</label>
+                    <select id="newFileTypeSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                        <option value=".docx">Word Document (.docx)</option>
+                        <option value=".xlsx">Excel Spreadsheet (.xlsx)</option>
+                        <option value=".pptx">PowerPoint Presentation (.pptx)</option>
+                        <option value=".txt">Plain Text (.txt)</option>
+                        <option value=".md">Markdown Note (.md)</option>
+                        <option value=".html">HTML Webpage (.html)</option>
+                        <option value=".json">JSON Data (.json)</option>
+                        <option value=".csv">CSV Spreadsheet (.csv)</option>
+                        <option value="custom">Custom extension...</option>
+                    </select>
+                </div>
+                <div id="customExtRow" class="hidden">
+                    <label class="block text-slate-300 mb-1">Custom Extension (e.g., .py, .js, .pdf)</label>
+                    <input type="text" id="newFileCustomExt" placeholder=".py"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">File Name</label>
+                    <input type="text" id="newFileNameInput" placeholder="e.g., Project_Report"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                    <label class="block text-slate-300 mb-1">Initial Content (optional)</label>
+                    <textarea id="newFileContentInput" rows="4" placeholder="Type initial text or notes here..."
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button onclick="document.getElementById('newFileModal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Cancel</button>
+                    <button id="btnConfirmNewFile" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Create File</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Prompt Modal (replaces native prompt()) -->
+    <div id="customPromptModal" class="hidden fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+                <h3 id="customPromptTitle" class="text-sm font-semibold text-white">Input</h3>
+                <button id="btnCustomPromptCancelX" class="text-slate-400 hover:text-white text-xs p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 space-y-3">
+                <input id="customPromptInput" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+                <div id="customPromptSecondaryWrap" class="hidden">
+                    <label id="customPromptSecondaryLabel" class="block text-[11px] text-slate-400 mb-1">Author</label>
+                    <input id="customPromptSecondaryInput" type="text" placeholder="Unknown" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button id="btnCustomPromptCancel" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Cancel</button>
+                    <button id="btnCustomPromptOk" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs text-white font-semibold">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // =========================================================
+        // HOST & DEFAULT GOOGLE DRIVE CONFIGURATION
+        // =========================================================
+        const HOST_ADMIN_PIN = 'admin123';
+        const DEFAULT_GDRIVE_CLIENT_ID = '';
+        const DEFAULT_GDRIVE_API_KEY = '';
+        const DEFAULT_GDRIVE_FOLDER_ID = '';
+
+        // EmailJS Configuration (paste your keys from emailjs.com)
+        const EMAILJS_PUBLIC_KEY = '';
+        const EMAILJS_SERVICE_ID = '';
+        const EMAILJS_TEMPLATE_ID = '';
+
+        if (EMAILJS_PUBLIC_KEY && window.emailjs) {
+            try { emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY }); } catch (_) {}
+        }
+
+        // =========================================================
+        // GLOBAL APPLICATION STATE
+        // =========================================================
+        function safeLoadJson(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        const state = {
+            mode: 'local',
+            isHost: false,
+            currentUser: safeLoadJson('notesphere_verified_user', null),
+            pendingEmailOtp: null,
+            emailOtpSentTo: '',
+            currentFolderId: 'root',
+            breadcrumbs: [{ id: 'root', name: 'My Drive' }],
+            items: [],
+            searchQuery: '',
+            sortBy: 'name',
+            sortAsc: true,
+            openMode: 'device',
+            activeViewerItem: null,
+            activityLogs: safeLoadJson('notesphere_activity_logs', []),
+            quotes: safeLoadJson('clouddrive_quotes', null) || [
+                { text: 'Small daily improvements over time lead to stunning results.', author: 'Robin Sharma' },
+                { text: 'Focus on being productive instead of busy.', author: 'Tim Ferriss' },
+                { text: 'The secret of getting ahead is getting started.', author: 'Mark Twain' },
+                { text: 'Discipline is choosing between what you want now and what you want most.', author: 'Abraham Lincoln' }
+            ],
+            quoteIndex: 0,
+            quoteSecondsLeft: 10,
+            quotePaused: false,
+            quoteInterval: null,
+            gdrive: {
+                clientId: DEFAULT_GDRIVE_CLIENT_ID || '',
+                apiKey: DEFAULT_GDRIVE_API_KEY || '',
+                defaultFolderId: DEFAULT_GDRIVE_FOLDER_ID || '',
+                accessToken: null,
+                tokenExpiry: 0
+            }
+        };
+
+        // =========================================================
+        // INDEXEDDB PERSISTENCE
+        // =========================================================
+        let dbInstance = null;
+        const DB_NAME = 'notesphere_local_db';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'items';
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                if (dbInstance) return resolve(dbInstance);
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('parentId', 'parentId', { unique: false });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    dbInstance = e.target.result;
+                    resolve(dbInstance);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        function idbPut(item) {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    const db = await initDB();
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const req = tx.objectStore(STORE_NAME).put(item);
+                    req.onsuccess = () => resolve(item);
+                    req.onerror = (e) => reject(e.target.error);
+                } catch (err) { reject(err); }
+            });
+        }
+
+        function idbGetByParent(parentId) {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    const db = await initDB();
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const idx = tx.objectStore(STORE_NAME).index('parentId');
+                    const req = idx.getAll(parentId || 'root');
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = (e) => reject(e.target.error);
+                } catch (err) { reject(err); }
+            });
+        }
+
+        function idbGetAll() {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    const db = await initDB();
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = (e) => reject(e.target.error);
+                } catch (err) { reject(err); }
+            });
+        }
+
+        async function idbDeleteRecursive(id) {
+            const all = await idbGetAll();
+            const toDelete = new Set([id]);
+            let added = true;
+            while (added) {
+                added = false;
+                for (const item of all) {
+                    if (toDelete.has(item.parentId) && !toDelete.has(item.id)) {
+                        toDelete.add(item.id);
+                        added = true;
+                    }
+                }
+            }
+            const db = await initDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                for (const delId of toDelete) store.delete(delId);
+                tx.oncomplete = () => resolve();
+                tx.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        // =========================================================
+        // UTILITIES & TOASTS
+        // =========================================================
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '—';
+            const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+        }
+
+        function formatDate(ts) {
+            if (!ts) return '—';
+            return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-400/50',
+                error: 'bg-red-600 text-white border-red-400/50',
+                info: 'bg-slate-800 text-slate-100 border-slate-600'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-3.5 py-2 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function showCustomPrompt({ title, defaultValue = '', placeholder = '', withSecondary = false, secondaryLabel = 'Author', secondaryDefault = 'Unknown' }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('customPromptModal');
+                const titleEl = document.getElementById('customPromptTitle');
+                const inputEl = document.getElementById('customPromptInput');
+                const secWrap = document.getElementById('customPromptSecondaryWrap');
+                const secLabel = document.getElementById('customPromptSecondaryLabel');
+                const secInput = document.getElementById('customPromptSecondaryInput');
+                const okBtn = document.getElementById('btnCustomPromptOk');
+                const cancelBtn = document.getElementById('btnCustomPromptCancel');
+                const cancelX = document.getElementById('btnCustomPromptCancelX');
+
+                titleEl.textContent = title;
+                inputEl.value = defaultValue;
+                inputEl.placeholder = placeholder;
+                secWrap.classList.toggle('hidden', !withSecondary);
+                secLabel.textContent = secondaryLabel;
+                secInput.value = secondaryDefault;
+                modal.classList.remove('hidden');
+                setTimeout(() => inputEl.focus(), 40);
+
+                const cleanup = (val) => {
+                    modal.classList.add('hidden');
+                    okBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    cancelX.onclick = null;
+                    inputEl.onkeydown = null;
+                    resolve(val);
+                };
+
+                okBtn.onclick = () => cleanup(withSecondary ? { primary: inputEl.value, secondary: secInput.value } : inputEl.value);
+                cancelBtn.onclick = () => cleanup(null);
+                cancelX.onclick = () => cleanup(null);
+                inputEl.onkeydown = (e) => { if (e.key === 'Enter') okBtn.onclick(); };
+            });
+        }
+
+        // =========================================================
+        // PERMISSIONS, HOST UNLOCK & ACTIVITY LOGGING
+        // =========================================================
+        function canEditOrDelete(item) {
+            if (state.isHost) return true;
+            if (!state.currentUser || !item) return false;
+            return item.uploadedByEmail && item.uploadedByEmail === state.currentUser.email;
+        }
+
+        function applyRolePermissions() {
+            const pill = document.getElementById('userProfilePill');
+            const emailEl = document.getElementById('userProfileEmail');
+            if (state.currentUser && pill && emailEl) {
+                pill.classList.remove('hidden');
+                pill.classList.add('sm:flex');
+                emailEl.textContent = state.currentUser.email;
+            }
+            const logBtn = document.getElementById('btnActivityLog');
+            const gearIcon = document.getElementById('adminGearIcon');
+            const form = document.getElementById('adminPopoverForm');
+            const unlocked = document.getElementById('adminPopoverUnlocked');
+            const title = document.getElementById('adminPopoverTitle');
+            if (state.isHost) {
+                logBtn?.classList.remove('hidden');
+                logBtn?.classList.add('flex');
+                if (gearIcon) gearIcon.className = 'fa-solid fa-gear text-sm text-amber-400';
+                form?.classList.add('hidden');
+                unlocked?.classList.remove('hidden');
+                if (title) title.textContent = 'Host Mode Active';
+            } else {
+                logBtn?.classList.add('hidden');
+                logBtn?.classList.remove('flex');
+                if (gearIcon) gearIcon.className = 'fa-solid fa-gear text-sm';
+                form?.classList.remove('hidden');
+                unlocked?.classList.add('hidden');
+                if (title) title.textContent = 'Host Admin Code';
+            }
+            renderFileTable();
+        }
+
+        function unlockTemporaryHost() {
+            const code = document.getElementById('adminCodeInput')?.value.trim() || '';
+            if (code === HOST_ADMIN_PIN) {
+                state.isHost = true;
+                document.getElementById('adminCodeInput').value = '';
+                document.getElementById('adminGearPopover')?.classList.add('hidden');
+                applyRolePermissions();
+                logActivity('Host Unlocked', 'Temporary Admin Session');
+                showToast('Temporary Host rights unlocked for this tab.', 'success');
+            } else {
+                showToast('Incorrect admin code.', 'error');
+            }
+        }
+
+        function logActivity(action, itemName, details = '') {
+            const folder = state.breadcrumbs[state.breadcrumbs.length - 1]?.name || 'My Drive';
+            const entry = {
+                id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                time: new Date().toLocaleString(),
+                userEmail: state.currentUser?.email || (state.isHost ? 'Host (Admin)' : 'Guest'),
+                action,
+                itemName,
+                folder,
+                details
+            };
+            state.activityLogs.unshift(entry);
+            if (state.activityLogs.length > 300) state.activityLogs.pop();
+            try { localStorage.setItem('notesphere_activity_logs', JSON.stringify(state.activityLogs)); } catch (_) {}
+            if (hasValidGDriveToken()) {
+                syncLogsToCloud().catch(err => console.warn('Cloud log sync failed:', err));
+            }
+        }
+
+        async function openActivityLogModal() {
+            if (!state.isHost) return showToast('Only the Host can view activity logs.', 'error');
+            if (hasValidGDriveToken() || hasPublicDefaultDrive()) {
+                await loadLogsFromCloud();
+            }
+            const body = document.getElementById('activityLogBody');
+            if (!body) return;
+            if (!state.activityLogs.length) {
+                body.innerHTML = `<p class="text-center text-xs text-slate-400 py-10">No activity recorded yet.</p>`;
+            } else {
+                body.innerHTML = `
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                            <tr>
+                                <th class="py-2 pr-3">Time</th>
+                                <th class="py-2 pr-3">User Email</th>
+                                <th class="py-2 pr-3">Action</th>
+                                <th class="py-2 pr-3">Item</th>
+                                <th class="py-2">Folder</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/60">
+                            ${state.activityLogs.map(l => `
+                                <tr class="hover:bg-slate-800/40">
+                                    <td class="py-2 pr-3 text-slate-400 whitespace-nowrap">${escapeHtml(l.time)}</td>
+                                    <td class="py-2 pr-3 text-blue-300">${escapeHtml(l.userEmail)}</td>
+                                    <td class="py-2 pr-3 text-emerald-300 font-medium">${escapeHtml(l.action)}</td>
+                                    <td class="py-2 pr-3 text-slate-200">${escapeHtml(l.itemName)}</td>
+                                    <td class="py-2 text-slate-400">${escapeHtml(l.folder)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>`;
+            }
+            document.getElementById('activityLogModal')?.classList.remove('hidden');
+        }
+
+        // =========================================================
+        // FILE ICONS, MIME & BREADCRUMBS
+        // =========================================================
+        function resolveMimeType(name, fallback = 'application/octet-stream') {
+            const ext = (name || '').split('.').pop().toLowerCase();
+            const map = {
+                txt: 'text/plain', md: 'text/markdown', json: 'application/json',
+                js: 'text/javascript', html: 'text/html', css: 'text/css',
+                csv: 'text/csv', py: 'text/x-python',
+                doc: 'application/msword',
+                docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                xls: 'application/vnd.ms-excel',
+                xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ppt: 'application/vnd.ms-powerpoint',
+                pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg',
+                jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml',
+                mp4: 'video/mp4', mp3: 'audio/mpeg', zip: 'application/zip'
+            };
+            return map[ext] || fallback;
+        }
+
+        function getFileIconMeta(item) {
+            if (item.isFolder) return { icon: 'fa-solid fa-folder', color: 'text-amber-400', label: 'Folder' };
+            const mime = item.mimeType || '';
+            const ext = (item.name || '').split('.').pop().toLowerCase();
+            if (ext === 'doc' || ext === 'docx' || mime.includes('wordprocessingml')) return { icon: 'fa-solid fa-file-word', color: 'text-blue-400', label: 'Word' };
+            if (ext === 'xls' || ext === 'xlsx' || ext === 'csv' || mime.includes('spreadsheetml')) return { icon: 'fa-solid fa-file-excel', color: 'text-emerald-400', label: 'Excel' };
+            if (ext === 'ppt' || ext === 'pptx' || mime.includes('presentationml')) return { icon: 'fa-solid fa-file-powerpoint', color: 'text-orange-400', label: 'PowerPoint' };
+            if (mime.includes('pdf') || ext === 'pdf') return { icon: 'fa-solid fa-file-pdf', color: 'text-red-400', label: 'PDF' };
+            if (mime.startsWith('image/')) return { icon: 'fa-solid fa-file-image', color: 'text-purple-400', label: 'Image' };
+            if (mime.startsWith('video/')) return { icon: 'fa-solid fa-file-video', color: 'text-pink-400', label: 'Video' };
+            if (mime.startsWith('audio/')) return { icon: 'fa-solid fa-file-audio', color: 'text-cyan-400', label: 'Audio' };
+            if (mime.startsWith('text/') || mime.includes('json') || mime.includes('javascript')) {
+                return { icon: 'fa-solid fa-file-code', color: 'text-emerald-400', label: 'Text / Code' };
+            }
+            return { icon: 'fa-solid fa-file', color: 'text-slate-300', label: 'File' };
+        }
+
+        function renderBreadcrumbs() {
+            const bar = document.getElementById('breadcrumbBar');
+            if (!bar) return;
+            bar.innerHTML = state.breadcrumbs.map((b, idx) => `
+                <button onclick="navigateToBreadcrumb(${idx})" class="hover:text-white transition-colors ${idx === state.breadcrumbs.length - 1 ? 'text-white font-semibold' : 'text-slate-400'}">
+                    ${escapeHtml(b.name)}
+                </button>
+                ${idx < state.breadcrumbs.length - 1 ? '<i class="fa-solid fa-chevron-right text-[10px] text-slate-600 mx-1"></i>' : ''}
+            `).join('');
+        }
+
+        async function navigateToBreadcrumb(idx) {
+            state.breadcrumbs = state.breadcrumbs.slice(0, idx + 1);
+            state.currentFolderId = state.breadcrumbs[idx].id;
+            logActivity('Changed Folder', state.breadcrumbs[idx].name);
+            await loadCurrentFolder();
+        }
+
+        function setOpenMode(mode) {
+            state.openMode = mode;
+            const devBtn = document.getElementById('modeDeviceBtn');
+            const appBtn = document.getElementById('modeInAppBtn');
+            if (devBtn && appBtn) {
+                devBtn.className = mode === 'device'
+                    ? 'py-1 px-2 rounded-md text-[11px] font-medium bg-blue-600 text-white transition-all'
+                    : 'py-1 px-2 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all';
+                appBtn.className = mode === 'inapp'
+                    ? 'py-1 px-2 rounded-md text-[11px] font-medium bg-blue-600 text-white transition-all'
+                    : 'py-1 px-2 rounded-md text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all';
+            }
+        }
+
+        // =========================================================
+        // GOOGLE DRIVE HELPERS
+        // =========================================================
+        function hasValidGDriveToken() {
+            return Boolean(state.gdrive.accessToken && Date.now() < state.gdrive.tokenExpiry);
+        }
+
+        function hasPublicDefaultDrive() {
+            return Boolean(state.gdrive.apiKey && state.gdrive.defaultFolderId);
+        }
+
+        async function initGDriveWorkspace() {
+            state.mode = 'gdrive';
+            const rootId = state.gdrive.defaultFolderId || 'root';
+            state.currentFolderId = rootId;
+            state.breadcrumbs = [{ id: rootId, name: 'Default Drive' }];
+            const statusText = document.getElementById('storageStatusText');
+            const statusDot = document.getElementById('storageStatusDot');
+            if (statusText) statusText.textContent = 'Default Drive (Live)';
+            if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-blue-400';
+            await loadCurrentFolder();
+        }
+
+        async function gdriveListFolder(folderId) {
+            const q = `'${folderId}' in parents and trashed = false`;
+            const fields = 'files(id,name,mimeType,size,modifiedTime,webViewLink,webContentLink)';
+            const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(fields)}&pageSize=100` +
+                (!hasValidGDriveToken() && state.gdrive.apiKey ? `&key=${encodeURIComponent(state.gdrive.apiKey)}` : '');
+            const headers = hasValidGDriveToken() ? { Authorization: `Bearer ${state.gdrive.accessToken}` } : {};
+            const res = await fetch(url, { headers });
+            if (!res.ok) throw new Error('Failed to load Google Drive folder.');
+            const data = await res.json();
+            return (data.files || []).map(f => ({
+                id: f.id,
+                name: f.name,
+                parentId: folderId,
+                isFolder: f.mimeType === 'application/vnd.google-apps.folder',
+                mimeType: f.mimeType,
+                size: Number(f.size || 0),
+                updatedAt: f.modifiedTime ? new Date(f.modifiedTime).getTime() : Date.now(),
+                webViewLink: f.webViewLink,
+                webContentLink: f.webContentLink,
+                uploadedByEmail: 'drive@notesphere'
+            }));
+        }
+
+        async function gdriveReplaceContent(fileId, blob, mimeType) {
+            const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+                method: 'PATCH',
+                headers: {
+                    Authorization: `Bearer ${state.gdrive.accessToken}`,
+                    'Content-Type': mimeType || 'application/octet-stream'
+                },
+                body: blob
+            });
+            if (!res.ok) throw new Error('Drive file update failed.');
+        }
+
+        const CLOUD_LOG_FILENAME = 'notesphere_activity_logs.json';
+
+        async function findCloudLogFile() {
+            const folderId = state.gdrive.defaultFolderId || 'root';
+            const q = `name = '${CLOUD_LOG_FILENAME}' and '${folderId}' in parents and trashed = false`;
+            const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1` +
+                (!hasValidGDriveToken() && state.gdrive.apiKey ? `&key=${encodeURIComponent(state.gdrive.apiKey)}` : '');
+            const headers = hasValidGDriveToken() ? { Authorization: `Bearer ${state.gdrive.accessToken}` } : {};
+            const res = await fetch(url, { headers });
+            if (!res.ok) return null;
+            const data = await res.json();
+            return data.files && data.files.length > 0 ? data.files[0].id : null;
+        }
+
+        async function syncLogsToCloud() {
+            if (!hasValidGDriveToken()) return;
+            const payload = JSON.stringify(state.activityLogs, null, 2);
+            const blob = new Blob([payload], { type: 'application/json' });
+            const existingId = await findCloudLogFile();
+            if (existingId) {
+                await gdriveReplaceContent(existingId, blob, 'application/json');
+            } else {
+                const folderId = state.gdrive.defaultFolderId || 'root';
+                const metadata = { name: CLOUD_LOG_FILENAME, mimeType: 'application/json', parents: [folderId] };
+                const form = new FormData();
+                form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+                form.append('file', blob);
+                await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${state.gdrive.accessToken}` },
+                    body: form
+                });
+            }
+        }
+
+        async function loadLogsFromCloud() {
+            try {
+                const fileId = await findCloudLogFile();
+                if (!fileId) return;
+                const url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media` +
+                    (!hasValidGDriveToken() && state.gdrive.apiKey ? `&key=${encodeURIComponent(state.gdrive.apiKey)}` : '');
+                const headers = hasValidGDriveToken() ? { Authorization: `Bearer ${state.gdrive.accessToken}` } : {};
+                const res = await fetch(url, { headers });
+                if (!res.ok) return;
+                const cloudLogs = await res.json();
+                if (Array.isArray(cloudLogs)) {
+                    state.activityLogs = cloudLogs;
+                    try { localStorage.setItem('notesphere_activity_logs', JSON.stringify(cloudLogs)); } catch (_) {}
+                }
+            } catch (err) {
+                console.warn('Could not load cloud logs:', err);
+            }
+        }
+
+        // =========================================================
+        // LOAD, RENDER & 3-DOT CONTEXT MENU
+        // =========================================================
+        async function loadCurrentFolder() {
+            renderBreadcrumbs();
+            try {
+                if (state.mode === 'gdrive') {
+                    state.items = await gdriveListFolder(state.currentFolderId);
+                } else {
+                    state.items = await idbGetByParent(state.currentFolderId);
+                }
+            } catch (err) {
+                showToast(err.message || 'Could not load folder.', 'error');
+                state.items = [];
+            }
+            renderFileTable();
+        }
+
+        function renderFileTable() {
+            const tbody = document.getElementById('fileTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const summaryEl = document.getElementById('folderSummaryText');
+            const storageEl = document.getElementById('storageTextFooter');
+            if (!tbody) return;
+
+            const q = state.searchQuery.trim().toLowerCase();
+            let list = state.items.filter(item => !q || item.name.toLowerCase().includes(q));
+
+            list.sort((a, b) => {
+                if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+                let cmp = 0;
+                if (state.sortBy === 'name') cmp = a.name.localeCompare(b.name);
+                else if (state.sortBy === 'size') cmp = (a.size || 0) - (b.size || 0);
+                else if (state.sortBy === 'date') cmp = (a.updatedAt || 0) - (b.updatedAt || 0);
+                return state.sortAsc ? cmp : -cmp;
+            });
+
+            if (summaryEl) summaryEl.textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'}`;
+            const totalSize = list.reduce((sum, i) => sum + (i.size || 0), 0);
+            if (storageEl) storageEl.textContent = `Storage: ${formatBytes(totalSize)}`;
+
+            if (!list.length) {
+                tbody.innerHTML = '';
+                emptyState?.classList.remove('hidden');
+                emptyState?.classList.add('flex');
+                return;
+            }
+            emptyState?.classList.add('hidden');
+            emptyState?.classList.remove('flex');
+
+            tbody.innerHTML = list.map(item => {
+                const meta = getFileIconMeta(item);
+                return `
+                    <tr class="hover:bg-slate-800/50 transition-colors group">
+                        <td class="py-2.5 pl-4 pr-2">
+                            <i class="${meta.icon} ${meta.color} text-base"></i>
+                        </td>
+                        <td class="py-2.5 px-2 font-medium text-slate-100 cursor-pointer" onclick="handleRowClick('${escapeHtml(item.id)}')">
+                            <div class="truncate max-w-[180px] sm:max-w-md">${escapeHtml(item.name)}</div>
+                            ${item.uploadedByEmail ? `<div class="text-[10px] text-slate-500 font-normal truncate">by ${escapeHtml(item.uploadedByEmail)}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-2 text-slate-400 text-xs">${item.isFolder ? '—' : formatBytes(item.size)}</td>
+                        <td class="py-2.5 px-2 text-slate-400 text-xs">${formatDate(item.updatedAt)}</td>
+                        <td class="py-2.5 pl-2 pr-4 text-right">
+                            <button onclick="openRowMenu(event, '${escapeHtml(item.id)}')" class="btn-row-menu w-8 h-8 rounded-lg hover:bg-slate-700/80 text-slate-400 hover:text-white inline-flex items-center justify-center transition-colors" title="More options">
+                                <i class="fa-solid fa-ellipsis-vertical"></i>
+                            </button>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function openRowMenu(event, id) {
+            event.stopPropagation();
+            const item = state.items.find(x => x.id === id);
+            const menu = document.getElementById('rowActionMenu');
+            if (!item || !menu) return;
+
+            const editable = canEditOrDelete(item);
+            menu.innerHTML = `
+                <button onclick="menuAction('open','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-folder-open text-blue-400 w-4"></i> Open
+                </button>
+                ${!item.isFolder ? `
+                <button onclick="menuAction('gdocs','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-sky-400 w-4"></i> Edit in Google Docs
+                </button>
+                <button onclick="menuAction('download','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-download text-emerald-400 w-4"></i> Download
+                </button>` : ''}
+                <button onclick="menuAction('share','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-share-nodes text-indigo-400 w-4"></i> Share Link
+                </button>
+                ${editable ? `
+                <div class="my-1 border-t border-slate-800"></div>
+                ${!item.isFolder ? `
+                <button onclick="menuAction('edit','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-pen text-cyan-400 w-4"></i> Edit in Viewer
+                </button>` : ''}
+                <button onclick="menuAction('rename','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-slate-800 flex items-center gap-2.5">
+                    <i class="fa-solid fa-pen text-amber-400 w-4"></i> Rename
+                </button>
+                <button onclick="menuAction('delete','${escapeHtml(item.id)}')" class="w-full px-3 py-2 text-left hover:bg-red-500/20 text-red-300 flex items-center gap-2.5">
+                    <i class="fa-solid fa-trash w-4"></i> Delete
+                </button>` : `
+                <div class="my-1 border-t border-slate-800"></div>
+                <div class="px-3 py-1.5 text-[10px] text-slate-500">Only uploader or Host can edit/delete</div>`}
+            `;
+
+            const rect = event.currentTarget.getBoundingClientRect();
+            menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - 250)}px`;
+            menu.style.left = `${Math.max(10, Math.min(rect.right - 208, window.innerWidth - 218))}px`;
+            menu.classList.remove('hidden');
+        }
+
+        function menuAction(action, id) {
+            document.getElementById('rowActionMenu')?.classList.add('hidden');
+            const item = state.items.find(x => x.id === id);
+            if (!item) return;
+            if (action === 'open') handleRowClick(id);
+            else if (action === 'gdocs') openInGoogleDocs(item);
+            else if (action === 'edit') openInAppViewer(item, true);
+            else if (action === 'download') downloadItem(item);
+            else if (action === 'share') shareItem(item);
+            else if (action === 'rename') promptRenameById(id);
+            else if (action === 'delete') promptDeleteById(id);
+        }
+
+        async function handleRowClick(id) {
+            const item = state.items.find(x => x.id === id);
+            if (!item) return;
+            if (item.isFolder) {
+                state.breadcrumbs.push({ id: item.id, name: item.name });
+                state.currentFolderId = item.id;
+                logActivity('Changed Folder', item.name);
+                await loadCurrentFolder();
+            } else if (state.openMode === 'device') {
+                openInGoogleDocs(item);
+            } else {
+                openInAppViewer(item, false);
+            }
+        }
+
+        // =========================================================
+        // FILE ACTIONS: CREATE, UPLOAD, DOWNLOAD, GOOGLE DOCS, VIEW
+        // =========================================================
+        async function handleCreateFolder(name) {
+            const item = {
+                id: 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name,
+                parentId: state.currentFolderId,
+                isFolder: true,
+                mimeType: 'folder',
+                size: 0,
+                updatedAt: Date.now(),
+                uploadedByEmail: state.currentUser?.email || 'Host'
+            };
+            await idbPut(item);
+            logActivity('Created Folder', name);
+            showToast(`Folder "${name}" created.`, 'success');
+            await loadCurrentFolder();
+        }
+
+        async function handleCreateTextFile(name, content) {
+            const mime = resolveMimeType(name, 'text/plain');
+            const blob = new Blob([content], { type: mime });
+            const item = {
+                id: 'txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name,
+                parentId: state.currentFolderId,
+                isFolder: false,
+                mimeType: mime,
+                size: blob.size,
+                blob,
+                textContent: content,
+                updatedAt: Date.now(),
+                uploadedByEmail: state.currentUser?.email || 'Host'
+            };
+            await idbPut(item);
+            logActivity('Created File', name);
+            showToast(`File "${name}" saved to drive.`, 'success');
+            await loadCurrentFolder();
+        }
+
+        function openInGoogleDocs(item) {
+            if (item.webViewLink) {
+                window.open(item.webViewLink, '_blank');
+                showToast('Opened in Google Docs. Edits auto-save in place.', 'info');
+            } else {
+                window.open('https://docs.google.com/document/u/0/create', '_blank');
+                showToast('Opened Google Docs. Download & use "Replace / Sync" to update this file on the website.', 'info');
+            }
+            logActivity('Opened in Google Docs', item.name);
+        }
+
+        function closeInAppViewer() {
+            document.getElementById('inAppViewerModal')?.classList.add('hidden');
+            state.activeViewerItem = null;
+        }
+
+        async function openInAppViewer(item, forceEdit = false) {
+            state.activeViewerItem = item;
+            const modal = document.getElementById('inAppViewerModal');
+            const body = document.getElementById('inAppViewerBody');
+            const nameEl = document.getElementById('viewerFileName');
+            const iconEl = document.getElementById('viewerFileIcon');
+            const saveBtn = document.getElementById('btnViewerSaveText');
+            const replaceBtn = document.getElementById('btnViewerReplace');
+            if (!modal || !body) return;
+
+            const meta = getFileIconMeta(item);
+            const editable = canEditOrDelete(item);
+            if (nameEl) nameEl.textContent = item.name;
+            if (iconEl) iconEl.className = `${meta.icon} ${meta.color}`;
+            saveBtn?.classList.add('hidden');
+            saveBtn?.classList.remove('flex');
+            replaceBtn?.classList.toggle('hidden', !editable);
+            replaceBtn?.classList.toggle('flex', editable);
+
+            const isTextEditable =
+                forceEdit ||
+                !item.blob ||
+                typeof item.textContent === 'string' ||
+                (item.mimeType || '').startsWith('text/') ||
+                (item.mimeType || '').includes('json') ||
+                (item.mimeType || '').includes('javascript') ||
+                (item.mimeType || '').includes('xml') ||
+                (item.mimeType || '').includes('csv') ||
+                (item.mimeType || '').includes('wordprocessingml') ||
+                (item.mimeType || '').includes('spreadsheetml') ||
+                (item.mimeType || '').includes('presentationml');
+
+            if (isTextEditable && (!item.mimeType || !item.mimeType.startsWith('image/'))) {
+                let text = typeof item.textContent === 'string' ? item.textContent : '';
+                if (!text && item.blob && typeof item.blob.text === 'function') {
+                    try { text = await item.blob.text(); } catch (_) { text = ''; }
+                }
+                body.innerHTML = `<textarea id="inAppTextEditor" ${editable ? '' : 'readonly'} placeholder="Write or edit your file content here, then click Save..." class="w-full h-[60vh] bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-xs sm:text-sm font-mono text-slate-100 focus:outline-none focus:border-blue-500">${escapeHtml(text)}</textarea>`;
+                if (editable) {
+                    saveBtn?.classList.remove('hidden');
+                    saveBtn?.classList.add('flex');
+                    setTimeout(() => document.getElementById('inAppTextEditor')?.focus(), 40);
+                }
+            } else if (item.blob && (item.mimeType || '').startsWith('image/')) {
+                const url = URL.createObjectURL(item.blob);
+                body.innerHTML = `<img src="${url}" alt="${escapeHtml(item.name)}" class="max-h-[65vh] rounded-xl object-contain" />`;
+            } else if (item.webViewLink) {
+                body.innerHTML = `<iframe src="${item.webViewLink.replace('/view', '/preview')}" class="w-full h-[65vh] rounded-xl border border-slate-800 bg-white"></iframe>`;
+            } else {
+                body.innerHTML = `<div class="text-center text-slate-400 text-xs py-10">Preview not available for this file type. Use <b>Open in Google Docs</b> or <b>Download</b>.</div>`;
+            }
+            modal.classList.remove('hidden');
+            logActivity(forceEdit ? 'Editing File' : 'Viewed File', item.name);
+        }
+
+        async function handleUploadFiles(fileList) {
+            if (!fileList || !fileList.length) return;
+            for (const file of Array.from(fileList)) {
+                const mime = resolveMimeType(file.name, file.type);
+                const item = {
+                    id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    name: file.name,
+                    parentId: state.currentFolderId,
+                    isFolder: false,
+                    mimeType: mime,
+                    size: file.size || 0,
+                    blob: file,
+                    updatedAt: Date.now(),
+                    uploadedByEmail: state.currentUser?.email || 'Host'
+                };
+                await idbPut(item);
+                logActivity('Uploaded File', file.name);
+            }
+            showToast(`Uploaded ${fileList.length} file(s).`, 'success');
+            await loadCurrentFolder();
+        }
+
+        async function handleRenameItem(item, newName) {
+            if (!canEditOrDelete(item)) return showToast('Only the uploader or Host can rename this item.', 'error');
+            item.name = newName;
+            item.updatedAt = Date.now();
+            await idbPut(item);
+            logActivity('Renamed Item', newName);
+            showToast(`Renamed to "${newName}".`, 'success');
+            await loadCurrentFolder();
+        }
+
+        async function handleDeleteItem(item) {
+            if (!canEditOrDelete(item)) return showToast('Only the uploader or Host can delete this item.', 'error');
+            await idbDeleteRecursive(item.id);
+            logActivity('Deleted Item', item.name);
+            showToast(`Deleted "${item.name}".`, 'info');
+            await loadCurrentFolder();
+        }
+
+        function downloadItem(item) {
+            if (item.webContentLink) {
+                window.open(item.webContentLink, '_blank');
+            } else if (item.blob) {
+                const url = URL.createObjectURL(item.blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = item.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            logActivity('Downloaded File', item.name);
+        }
+
+        function shareItem(item) {
+            const link = item.webViewLink || `${window.location.origin}${window.location.pathname}#${encodeURIComponent(item.name)}`;
+            const ta = document.createElement('textarea');
+            ta.value = link;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            logActivity('Shared File', item.name);
+            showToast(`Share link copied for "${item.name}"!`, 'success');
+        }
+
+        // =========================================================
+        // MODALS & MOTIVATION TIMER
+        // =========================================================
+        function openNewFolderModal() {
+            const modal = document.getElementById('newFolderModal');
+            const input = document.getElementById('newFolderNameInput');
+            if (!modal) return;
+            if (input) input.value = '';
+            modal.classList.remove('hidden');
+            setTimeout(() => input?.focus(), 40);
+        }
+
+        function openNewTextModal() {
+            const modal = document.getElementById('newFileModal');
+            const nameInput = document.getElementById('newFileNameInput');
+            const contentInput = document.getElementById('newFileContentInput');
+            if (!modal) return;
+            if (nameInput) nameInput.value = '';
+            if (contentInput) contentInput.value = '';
+            modal.classList.remove('hidden');
+            setTimeout(() => nameInput?.focus(), 40);
+        }
+
+        async function promptRenameById(id) {
+            const item = state.items.find(x => x.id === id);
+            if (!item) return;
+            const newName = await showCustomPrompt({ title: 'Rename Item', defaultValue: item.name, placeholder: 'Enter new name' });
+            if (newName && newName.trim()) handleRenameItem(item, newName.trim());
+        }
+
+        function promptDeleteById(id) {
+            const item = state.items.find(x => x.id === id);
+            if (!item) return;
+            handleDeleteItem(item);
+        }
+
+        async function openAddQuoteModal() {
+            const res = await showCustomPrompt({
+                title: 'Add Motivational Quote',
+                placeholder: 'Enter motivational quote...',
+                withSecondary: true,
+                secondaryLabel: 'Author (optional)',
+                secondaryDefault: 'Unknown'
+            });
+            if (!res || !res.primary || !res.primary.trim()) return;
+            state.quotes.push({ text: res.primary.trim(), author: (res.secondary || 'Unknown').trim() });
+            try { localStorage.setItem('clouddrive_quotes', JSON.stringify(state.quotes)); } catch (_) {}
+            state.quoteIndex = state.quotes.length - 1;
+            renderQuote();
+            showToast('Quote added!', 'success');
+        }
+
+        function renderQuote() {
+            const qText = document.getElementById('quoteText');
+            const qAuthor = document.getElementById('quoteAuthor');
+            const q = state.quotes[state.quoteIndex];
+            if (qText && q) qText.textContent = `"${q.text}"`;
+            if (qAuthor && q) qAuthor.textContent = `— ${q.author}`;
+            updateQuoteTimerUI();
+        }
+
+        function updateQuoteTimerUI() {
+            const el = document.getElementById('quoteTimerText');
+            if (el) el.textContent = state.quotePaused ? 'Paused' : `${state.quoteSecondsLeft}s`;
+        }
+
+        function startMotivationTimer() {
+            if (!state.quotes.length) return;
+            renderQuote();
+            if (state.quoteInterval) clearInterval(state.quoteInterval);
+            state.quoteInterval = setInterval(() => {
+                if (state.quotePaused) return;
+                state.quoteSecondsLeft--;
+                if (state.quoteSecondsLeft <= 0) {
+                    state.quoteIndex = (state.quoteIndex + 1) % state.quotes.length;
+                    state.quoteSecondsLeft = 10;
+                    renderQuote();
+                } else {
+                    updateQuoteTimerUI();
+                }
+            }, 1000);
+        }
+
+        // =========================================================
+        // EVENT LISTENERS & INITIALIZATION
+        // =========================================================
+        function setupEventListeners() {
+            const on = (id, event, handler) => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener(event, handler);
+            };
+
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('rowActionMenu');
+                if (menu && !menu.contains(e.target) && !e.target.closest('.btn-row-menu')) {
+                    menu.classList.add('hidden');
+                }
+                const gearPop = document.getElementById('adminGearPopover');
+                if (gearPop && !gearPop.contains(e.target) && !e.target.closest('#btnAdminGear')) {
+                    gearPop.classList.add('hidden');
+                }
+            });
+
+            on('btnAdminGear', 'click', (e) => {
+                e.stopPropagation();
+                document.getElementById('adminGearPopover')?.classList.toggle('hidden');
+                if (!state.isHost) setTimeout(() => document.getElementById('adminCodeInput')?.focus(), 40);
+            });
+            on('btnSubmitAdminCode', 'click', unlockTemporaryHost);
+            on('adminCodeInput', 'keydown', (e) => { if (e.key === 'Enter') unlockTemporaryHost(); });
+            on('btnLockHostRights', 'click', () => {
+                state.isHost = false;
+                document.getElementById('adminGearPopover')?.classList.add('hidden');
+                applyRolePermissions();
+                showToast('Reset back to normal user permissions.', 'info');
+            });
+
+            on('btnActivityLog', 'click', openActivityLogModal);
+            on('btnClearLogs', 'click', async () => {
+                state.activityLogs = [];
+                try { localStorage.setItem('notesphere_activity_logs', '[]'); } catch (_) {}
+                if (hasValidGDriveToken()) {
+                    await syncLogsToCloud().catch(() => {});
+                }
+                openActivityLogModal();
+                showToast('Activity logs cleared.', 'info');
+            });
+
+            // First-Time Registration (Email OTP + Mobile + 12-Digit ID) with Auto-Login
+            on('btnSendEmailOtp', 'click', async () => {
+                const name = document.getElementById('otpNameInput')?.value.trim() || 'User';
+                const email = document.getElementById('otpEmailInput')?.value.trim() || '';
+                if (!email || !email.includes('@')) return showToast('Please enter a valid email address.', 'error');
+
+                const btn = document.getElementById('btnSendEmailOtp');
+                state.pendingEmailOtp = String(Math.floor(100000 + Math.random() * 900000));
+                state.emailOtpSentTo = email;
+
+                const hasEmailJsKeys = Boolean(EMAILJS_PUBLIC_KEY && EMAILJS_SERVICE_ID && EMAILJS_TEMPLATE_ID && window.emailjs);
+                const hintEl = document.getElementById('emailOtpHint');
+
+                if (hasEmailJsKeys) {
+                    if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+                    try {
+                        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+                            to_email: email,
+                            to_name: name,
+                            otp_code: state.pendingEmailOtp
+                        });
+                        if (hintEl) hintEl.textContent = '';
+                        document.getElementById('emailOtpRow')?.classList.remove('hidden');
+                        showToast(`Verification code sent to ${email}! Check your inbox.`, 'success');
+                    } catch (err) {
+                        showToast('Failed to send email. Check your EmailJS keys.', 'error');
+                        console.error(err);
+                    } finally {
+                        if (btn) { btn.disabled = false; btn.textContent = 'Resend'; }
+                    }
+                } else {
+                    if (hintEl) hintEl.textContent = `(Demo Code: ${state.pendingEmailOtp})`;
+                    document.getElementById('emailOtpRow')?.classList.remove('hidden');
+                    showToast(`Demo mode: code is ${state.pendingEmailOtp}. Add EmailJS keys for real emails.`, 'info');
+                }
+            });
+
+            on('otpIdInput', 'input', (e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 12);
+                e.target.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+            });
+
+            on('btnVerifyAndEnter', 'click', () => {
+                const name = document.getElementById('otpNameInput')?.value.trim() || '';
+                const email = document.getElementById('otpEmailInput')?.value.trim() || '';
+                const eCode = document.getElementById('otpEmailCodeInput')?.value.trim() || '';
+                const phone = document.getElementById('otpPhoneInput')?.value.trim() || '';
+                const idRaw = (document.getElementById('otpIdInput')?.value || '').replace(/\D/g, '');
+                if (!name) return showToast('Please enter your full name.', 'error');
+                if (!email || !email.includes('@')) return showToast('Please enter a valid email / browser account.', 'error');
+                if (!state.pendingEmailOtp || state.emailOtpSentTo !== email) return showToast('Please click "Send Code" to verify your email.', 'error');
+                if (eCode !== state.pendingEmailOtp) return showToast('Invalid email verification code.', 'error');
+                if (!phone || phone.length < 7) return showToast('Please enter a valid mobile number.', 'error');
+                if (idRaw.length !== 12) return showToast('Please enter a valid 12-digit ID number.', 'error');
+
+                const redactedId = `XXXX-XXXX-${idRaw.slice(-4)}`;
+                state.currentUser = { name, email, phone, idLast4: redactedId, verifiedAt: Date.now() };
+                try { localStorage.setItem('notesphere_verified_user', JSON.stringify(state.currentUser)); } catch (_) {}
+                document.getElementById('otpGateModal')?.classList.add('hidden');
+                logActivity('User Verified & Registered (Auto-Login Enabled)', name, `Email: ${email} | Mobile: ${phone} | ID: ${redactedId}`);
+                applyRolePermissions();
+                showToast(`Welcome, ${name}! Email verified & auto-login enabled.`, 'success');
+            });
+
+            // Search & Sorting
+            on('globalSearchInput', 'input', (e) => {
+                state.searchQuery = e.target.value;
+                document.getElementById('btnClearSearch')?.classList.toggle('hidden', !e.target.value);
+                renderFileTable();
+            });
+            on('btnClearSearch', 'click', () => {
+                state.searchQuery = '';
+                const input = document.getElementById('globalSearchInput');
+                if (input) input.value = '';
+                document.getElementById('btnClearSearch')?.classList.add('hidden');
+                renderFileTable();
+            });
+            document.querySelectorAll('[data-sort]').forEach(th => {
+                th.addEventListener('click', () => {
+                    const field = th.dataset.sort;
+                    if (state.sortBy === field) state.sortAsc = !state.sortAsc;
+                    else { state.sortBy = field; state.sortAsc = true; }
+                    renderFileTable();
+                });
+            });
+
+            // Quick Actions & Modals
+            on('btnQuickNewText', 'click', openNewTextModal);
+            on('btnQuickNewFolder', 'click', openNewFolderModal);
+            on('btnQuickUpload', 'click', () => document.getElementById('hiddenFileInput')?.click());
+            on('btnConfirmNewFolder', 'click', () => {
+                const name = document.getElementById('newFolderNameInput')?.value.trim() || '';
+                if (!name) return showToast('Please enter a folder name.', 'error');
+                document.getElementById('newFolderModal')?.classList.add('hidden');
+                handleCreateFolder(name);
+            });
+            on('newFolderNameInput', 'keydown', (e) => {
+                if (e.key === 'Enter') document.getElementById('btnConfirmNewFolder')?.click();
+            });
+            on('newFileTypeSelect', 'change', (e) => {
+                document.getElementById('customExtRow')?.classList.toggle('hidden', e.target.value !== 'custom');
+            });
+            on('btnConfirmNewFile', 'click', () => {
+                const typeSel = document.getElementById('newFileTypeSelect')?.value || '.txt';
+                let ext = typeSel;
+                if (typeSel === 'custom') {
+                    ext = document.getElementById('newFileCustomExt')?.value.trim() || '.txt';
+                    if (!ext.startsWith('.')) ext = '.' + ext;
+                }
+                let rawName = document.getElementById('newFileNameInput')?.value.trim() || '';
+                if (!rawName) return showToast('Please enter a file name.', 'error');
+                if (!rawName.toLowerCase().endsWith(ext.toLowerCase()) && !rawName.includes('.')) rawName += ext;
+                const content = document.getElementById('newFileContentInput')?.value || '';
+                document.getElementById('newFileModal')?.classList.add('hidden');
+                handleCreateTextFile(rawName, content);
+            });
+            on('newFileNameInput', 'keydown', (e) => {
+                if (e.key === 'Enter') document.getElementById('btnConfirmNewFile')?.click();
+            });
+            on('hiddenFileInput', 'change', (e) => {
+                handleUploadFiles(e.target.files);
+                e.target.value = '';
+            });
+
+            // Drag & Drop Upload
+            const dropZone = document.getElementById('fileTableContainer');
+            const dropOverlay = document.getElementById('dropZoneOverlay');
+            if (dropZone && dropOverlay) {
+                dropZone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dropOverlay.classList.remove('hidden');
+                    dropOverlay.classList.add('flex');
+                });
+                dropZone.addEventListener('dragleave', (e) => {
+                    if (!dropZone.contains(e.relatedTarget)) {
+                        dropOverlay.classList.add('hidden');
+                        dropOverlay.classList.remove('flex');
+                    }
+                });
+                dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropOverlay.classList.add('hidden');
+                    dropOverlay.classList.remove('flex');
+                    if (e.dataTransfer.files?.length > 0) handleUploadFiles(e.dataTransfer.files);
+                });
+            }
+
+            // Viewer Controls
+            on('btnViewerOpenDevice', 'click', () => {
+                if (state.activeViewerItem) openInGoogleDocs(state.activeViewerItem);
+            });
+            on('btnViewerDownload', 'click', () => {
+                if (state.activeViewerItem) downloadItem(state.activeViewerItem);
+            });
+            on('btnViewerReplace', 'click', () => {
+                if (state.activeViewerItem && canEditOrDelete(state.activeViewerItem)) {
+                    document.getElementById('replaceFileInput')?.click();
+                } else {
+                    showToast('Only the uploader or Host can replace this file.', 'error');
+                }
+            });
+            on('replaceFileInput', 'change', async (e) => {
+                const file = e.target.files[0];
+                const item = state.activeViewerItem;
+                if (!file || !item || !canEditOrDelete(item)) return;
+                try {
+                    const mime = resolveMimeType(file.name, file.type);
+                    if (state.mode === 'gdrive' && state.gdrive.accessToken) await gdriveReplaceContent(item.id, file, mime);
+                    else { item.blob = file; item.size = file.size; item.updatedAt = Date.now(); await idbPut(item); }
+                    logActivity('Replaced File', item.name);
+                    showToast(`Synced updated "${item.name}"`, 'success');
+                    await loadCurrentFolder();
+                    openInAppViewer(item, false);
+                } catch (err) { showToast('Sync failed: ' + err.message, 'error'); }
+                e.target.value = '';
+            });
+            on('btnViewerSaveText', 'click', async () => {
+                const item = state.activeViewerItem;
+                const editor = document.getElementById('inAppTextEditor');
+                if (!item || !editor || !canEditOrDelete(item)) return;
+                try {
+                    const newContent = editor.value;
+                    const updatedBlob = new Blob([newContent], { type: item.mimeType || 'text/plain' });
+                    if (state.mode === 'gdrive' && state.gdrive.accessToken) {
+                        await gdriveReplaceContent(item.id, updatedBlob, item.mimeType || 'text/plain');
+                    } else {
+                        item.textContent = newContent;
+                        item.blob = updatedBlob;
+                        item.size = updatedBlob.size;
+                        item.updatedAt = Date.now();
+                        await idbPut(item);
+                    }
+                    logActivity('Edited File', item.name);
+                    showToast(`Saved "${item.name}" on website.`, 'success');
+                    await loadCurrentFolder();
+                } catch (err) { showToast('Save failed: ' + err.message, 'error'); }
+            });
+
+            // Motivation Quote Controls
+            on('btnAddQuote', 'click', openAddQuoteModal);
+            on('btnPrevQuote', 'click', () => {
+                state.quoteIndex = (state.quoteIndex - 1 + state.quotes.length) % state.quotes.length;
+                state.quoteSecondsLeft = 10;
+                renderQuote();
+            });
+            on('btnNextQuote', 'click', () => {
+                state.quoteIndex = (state.quoteIndex + 1) % state.quotes.length;
+                state.quoteSecondsLeft = 10;
+                renderQuote();
+            });
+            on('btnToggleQuoteTimer', 'click', () => {
+                state.quotePaused = !state.quotePaused;
+                const icon = document.getElementById('quoteTimerIcon');
+                if (icon) icon.className = state.quotePaused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+                updateQuoteTimerUI();
+            });
+        }
+
+        function detectGuestOrUnknownBrowser() {
+            try {
+                const testKey = '__notesphere_storage_test__';
+                localStorage.setItem(testKey, '1');
+                localStorage.removeItem(testKey);
+                if (!window.indexedDB) return true;
+                return false;
+            } catch (_) {
+                return true;
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (detectGuestOrUnknownBrowser()) {
+                document.getElementById('guestBlockModal')?.classList.remove('hidden');
+                return;
+            }
+
+            await initDB();
+            setupEventListeners();
+            applyRolePermissions();
+            startMotivationTimer();
+
+            if (!state.currentUser) {
+                document.getElementById('otpGateModal')?.classList.remove('hidden');
+            } else {
+                showToast(`Welcome back, ${state.currentUser.name}!`, 'success');
+            }
+
+            if (hasValidGDriveToken() || hasPublicDefaultDrive()) {
+                await initGDriveWorkspace();
+            } else {
+                await loadCurrentFolder();
+            }
+        });
+    </script>
+</body>
+</html>
